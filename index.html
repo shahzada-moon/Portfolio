@@ -1891,7 +1891,7 @@ form.querySelectorAll('input, textarea, select').forEach(el => {
   el.addEventListener('change', () => el.closest('.field').classList.remove('error'));
 });
 
-form.addEventListener('submit', e => {
+form.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!validate()) {
     const firstErr = form.querySelector('.field.error');
@@ -1903,39 +1903,96 @@ form.addEventListener('submit', e => {
     return;
   }
 
+  submitBtn.disabled = true;
   submitBtn.classList.add('sending');
-  btnLabel.textContent = 'Opening mail client…';
+  btnLabel.textContent = 'Sending message . . .';
 
-  const name = document.getElementById('name').value.trim();
-  const email = document.getElementById('email').value.trim();
-  const subject = document.getElementById('subject').value;
-  const message = document.getElementById('message').value.trim();
+  const formData = {
+    name: document.getElementById('name').value.trim(),
+    email: document.getElementById('email').value.trim(),
+    subject: document.getElementById('subject').value,
+    message: document.getElementById('message').value.trim(),
+  };
 
-  const mailSubject = `[Portfolio] ${subject} — ${name}`;
-  const mailBody =
-    `Name: ${name}\n` +
-    `Email: ${email}\n` +
-    `Topic: ${subject}\n\n` +
-    `Message:\n${message}\n\n` +
-    `— Sent from shahzada-moon portfolio`;
+  try {
+    const res = await fetch('http://localhost:5000/contact', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(formData),
+    });
 
-  const mailto = `mailto:${RECIPIENT}?subject=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
+    const data = await res.json();
+
+    if (!res.ok || data.success === false) {
+      throw new Error(data.error || 'Failed to send message');
+    }
+
+    // Show centered success message and reload after 2.5 seconds
+    showSuccessAndReload();
+  } catch (err) {
+    console.error(err);
+    alert('Something went wrong. Please try again.');
+    submitBtn.disabled = false;
+    submitBtn.classList.remove('sending');
+    btnLabel.textContent = 'Send Message';
+  }
+});
+
+function showSuccessAndReload() {
+  const overlay = document.createElement('div');
+  overlay.innerHTML = `
+    <div style="
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      animation: fadeIn 0.25s ease-out;
+    ">
+      <div style="
+        background: #ffffff;
+        color: #1e293b;
+        padding: 2.25rem 2.75rem;
+        border-radius: 16px;
+        text-align: center;
+        max-width: 400px;
+        width: 90%;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+        font-family: system-ui, -apple-system, sans-serif;
+      ">
+        <div style="
+          width: 60px;
+          height: 60px;
+          background: #dcfce7;
+          color: #16a34a;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 2rem;
+          margin: 0 auto 1rem;
+        ">✓</div>
+        <h2 style="margin: 0 0 0.5rem; font-size: 1.4rem; font-weight: 700;">
+          Message Sent Successfully!
+        </h2>
+        <p style="margin: 0; color: #64748b; font-size: 0.95rem;">
+          Thank you for reaching out. Reloading page...
+        </p>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
 
   setTimeout(() => {
-    window.location.href = mailto;
-    form.style.display = 'none';
-    successBox.classList.add('show');
-    submitBtn.classList.remove('sending');
-    btnLabel.textContent = 'Send message';
-  }, 600);
-});
+    window.location.reload();
+  }, 2500);
+}
 
-resetBtn.addEventListener('click', () => {
-  form.reset();
-  form.style.display = '';
-  successBox.classList.remove('show');
-  form.querySelectorAll('.field').forEach(f => f.classList.remove('error'));
-});
 </script>
 
 </body>
